@@ -1,0 +1,247 @@
+```mermaid
+classDiagram
+    direction TB
+    
+    %% App Layer
+    class HanoiApp {
+        +hanoiService: HanoiService
+        +init()
+        +body: some Scene
+    }
+    
+    %% View Layer
+    class ContentView {
+        +viewModel: HanoiViewModel
+        +sceneManager: HanoiSceneManager?
+        +body: some View
+        +setupScene()
+        +startAnimation()
+        +stopAnimation()
+    }
+    
+    class HanoiSceneView {
+        +scene: SCNScene
+        +makeUIView()
+        +updateUIView()
+    }
+    
+    %% ViewModel Layer
+    class HanoiViewModel {
+        +numberOfDisks: Int
+        +moveNumber: Int
+        +move: HanoiMove?
+        +isAnimating: Bool
+        +hanoiService: HanoiService
+        +loadNthMove()
+        +animationComplete()
+    }
+    
+    %% Service Layer
+    class HanoiService {
+        <<interface>>
+        +fetchMoves(disks: Int) AnyPublisher~HanoiResponse, Error~
+        +fetchNthMove(disks: Int, move: Int) AnyPublisher~HanoiNthResponse, Error~
+    }
+    
+    class HanoiNetworkService {
+        +fetchMoves(disks: Int) AnyPublisher~HanoiResponse, Error~
+        +fetchNthMove(disks: Int, move: Int) AnyPublisher~HanoiNthResponse, Error~
+        -post(requestBody: [String: Int], url: URL) AnyPublisher~T, Error~
+    }
+    
+    class HanoiServiceFactory {
+        +createUserService(for: AppEnvironment) HanoiService
+    }
+    
+    %% Models
+    class HanoiResponse {
+        +disks: Int
+        +movesCount: Int
+        +moves: [HanoiMove]
+    }
+    
+    class HanoiNthResponse {
+        +disks: Int
+        +moveNumber: Int
+        +totalMoves: Int
+        +move: HanoiMove
+        +description: String
+    }
+    
+    class HanoiMove {
+        +fromRod: Int
+        +toRod: Int
+    }
+    
+    class Move {
+        +from: Int
+        +to: Int
+    }
+    
+    %% Scene Management
+    class HanoiSceneManager {
+        +scene: SCNScene
+        +numberOfDisks: Int
+        +animateMove(_: Move)
+        +animateMoves(_: [Move])
+        +animateMove(_: HanoiMove)
+        -disks: [SCNNode]
+        -pegNodes: [SCNNode]
+    }
+    
+    %% Configuration & Utilities
+    class Configuration {
+        +baseURL: String
+        +hanoiEndpoint: String
+        +hanoiNthEndpoint: String
+        +apiKey: String
+    }
+    
+    class Errors {
+        +NetworkError
+        +ConfigurationError
+        +BodyError
+    }
+    
+    %% Environment
+    class AppEnvironment {
+        <<enumeration>>
+        +production
+        +testing
+    }
+    
+    %% Relationships
+    HanoiApp --> HanoiServiceFactory : uses
+    HanoiApp --> HanoiService : depends on
+    HanoiApp --> ContentView : creates
+    
+    ContentView --> HanoiViewModel : @StateObject
+    ContentView --> HanoiSceneManager : @State
+    ContentView --> HanoiSceneView : contains
+    
+    HanoiViewModel --> HanoiService : depends on
+    HanoiViewModel --> HanoiMove : publishes
+    HanoiViewModel --> HanoiNthResponse : receives
+    
+    HanoiNetworkService ..|> HanoiService : implements
+    HanoiNetworkService --> Configuration : uses
+    HanoiNetworkService --> Errors : throws
+    
+    HanoiServiceFactory --> AppEnvironment : uses
+    HanoiServiceFactory --> HanoiNetworkService : creates
+    
+    HanoiSceneManager --> Move : uses
+    HanoiSceneManager --> SCNScene : creates
+    
+    HanoiSceneView --> SCNScene : displays
+    
+    Configuration --> API_BASE_URL : references
+    Configuration --> HANOI_ENDPOINT : references
+    Configuration --> HANOINTH_ENDPOINT : references
+    Configuration --> API_KEY : references
+    
+    HanoiResponse --> HanoiMove : contains
+    HanoiNthResponse --> HanoiMove : contains
+    
+    %% Notes
+    note for HanoiApp "Main app entry point.\nSets up environment and service factory."
+    note for ContentView "Main UI view with controls and SceneKit visualization."
+    note for HanoiViewModel "Manages state, business logic,\nand coordinates with service."
+    note for HanoiNetworkService "Makes HTTP requests to Azure Functions API."
+    note for HanoiSceneManager "Manages 3D scene, disks, pegs, and animations."
+    note for HanoiSceneView "SwiftUI wrapper for SCNView."
+    
+    %% Groupings
+    package "App Layer" {
+        HanoiApp
+    }
+    
+    package "UI Layer" {
+        ContentView
+        HanoiSceneView
+    }
+    
+    package "Business Logic" {
+        HanoiViewModel
+    }
+    
+    package "Networking" {
+        HanoiService
+        HanoiNetworkService
+        HanoiServiceFactory
+        Configuration
+        Errors
+    }
+    
+    package "Data Models" {
+        HanoiResponse
+        HanoiNthResponse
+        HanoiMove
+        Move
+    }
+    
+    package "3D Visualization" {
+        HanoiSceneManager
+    }
+    
+    package "Utilities" {
+        AppEnvironment
+    }
+```
+
+```mermaid
+graph TB
+    subgraph "Presentation Layer"
+        A[HanoiApp] --> B[HanoiView]
+        B --> C[HanoiSceneView]
+        B --> D[HanoiSceneManager]
+    end
+    
+    subgraph "Business Logic Layer"
+        E[HanoiViewModel]
+    end
+    
+    subgraph "Networking Layer"
+        F[HanoiServiceFactory]
+        G[HanoiNetworkService]
+        H[Configuration]
+        I[Errors]
+    end
+    
+    subgraph "Data Layer"
+        J[HanoiResponse]
+        K[HanoiNthResponse]
+        L[HanoiMove]
+    end
+    
+    E --> F
+    G --> H
+    G --> I
+    G --> J
+    G --> K
+    E --> L
+    B --> E
+```
+
+```mermaid
+flowchart TD
+    Start[HanoiApp Initialization] --> Factory[HanoiServiceFactory]
+    Factory --> Service[HanoiNetworkService]
+    Service --> Config[Configuration]
+    
+    Start --> ViewModel[HanoiViewModel]
+    Start --> Content[ContentView]
+    Content --> SceneManager[HanoiSceneManager]
+    Content --> SceneView[HanoiSceneView]
+    
+    ViewModel --> Service
+    Service --> API[Azure Functions API]
+    
+    SceneManager --> Disks[3D Disk Models]
+    SceneManager --> Animation[Move Animations]
+    
+    UserInteraction[User Interaction] --> Content
+    Content --> ViewModel
+    ViewModel --> SceneManager
+    SceneManager --> SceneView
+```
